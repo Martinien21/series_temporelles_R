@@ -1,0 +1,352 @@
+---
+title: "TS avec R"
+---
+
+## Les séries temporelles
+
+Chargeons une série temporelle concernant la consommation mensuelle de gaz naturel aux USA
+
+```{r}
+library(TSstudio)
+```
+
+```{r}
+data("USgas")
+class(USgas)  # Pour voir la classe d'un objet
+```
+
+Visualiser notre série
+
+```{r}
+plot.ts(USgas, main="Consommation mensuelle en gaz naturel")
+```
+
+Je peux un résumé de la serie en utilisant la fontion ts_info()
+
+```{r}
+ts_info(USgas)
+```
+
+#### Dans la réalité, il est peu probable que nos données brutes soient au format ts\`\`{=html}1. Création d'une série temporelle fictive
+
+#### 2. Transformation d'une dataframe en objet ts
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+## Création d'une série temporelle fictive
+
+my_ts = ts(
+  data = 1:60,
+  start = c(2010,1),
+  end = c(2020,12),
+  frequency = 12
+)
+ # Il s'agit juste d'un exemple pour illustrer la création des ts
+```
+
+```{r}
+# transformation d'une dataframe en objet ts
+# Utilisons un exemple de dataframe qui est celle des ventes mensuelles de véhicule et le taux de chomage aux USA
+
+data("US_indicators")
+
+# Les ventes mensuelles de véhicules
+
+vehicles_sales = US_indicators %>%
+  select(Date, "Vehicle Sales") %>%
+  arrange(Date)
+print(vehicles_sales)
+
+# Convertissons cette dataframe en ts
+
+debut = c(year(min(vehicles_sales$Date)), month(min(vehicles_sales$Date)))
+
+freq = 12
+
+vehicles_sales_ts = ts(
+  data = vehicles_sales$`Vehicle Sales`,
+  start = debut,
+  frequency = freq
+)
+# On a maintenant un objet ts 
+
+```
+
+Il est possible de convertir toute la dataframe en ts. Le processus est le même
+
+```{r}
+US_indicators_mts = US_indicators %>%
+  arrange(Date) %>%
+  select(-Date)
+
+US_indicators_mts = ts(
+  data = US_indicators_mts,
+  start = debut,
+  frequency = freq 
+)
+
+ts_info(US_indicators_mts)
+```
+
+### Manipulation des sous ensembles d'une série temp
+
+1.  Sous ensemble d'un objet ts en fonction d'une plage de temps
+
+    ```{r}
+    #Utilisons USgas
+    ts_info(USgas)
+    ```
+
+Supposons que je veux faire mon analyse sur la période janvier 2010 à avril 2015. Comment extraire cette serérie ?
+
+```{r}
+usgas_restreint = window(
+  USgas,
+  start = c(2010,1),
+  end = c(2015, 4)
+)
+ts_info(usgas_restreint)
+```
+
+2.  Aggrégation des objets ts
+
+    ```{r}
+    USgas_year = aggregate(
+      USgas,
+      nfrequency = 1,
+    FUN = "sum"
+    )
+
+    ts_info(USgas_year)
+    ```
+
+### Série retardée(lag)-serie avancée(lead)
+
+on utilise USgas_year qui est une aggrégation annuelle de USgas
+
+a\. Série lag
+
+```{r}
+USgas_year_lag1 = stats::lag(USgas_year, k=-1)
+USgas_year_lag1
+```
+
+b\. Série lead
+
+```{r}
+USgas_year_lead1 = stats::lag(USgas_year,k = 1)
+USgas_year_lead1
+```
+
+### Visualisation des séries temporelles
+
+```{r}
+library(dygraphs, )
+```
+
+```{r}
+# Utilisons la série vehicle_sales
+# Visualisation de la serie
+
+plot.ts(vehicles_sales_ts, main="Ventes mensuelles des vehicules aux USA", xlab="Date",ylab = "Milliers de vehicules")
+```
+
+On peut visualiser aussi un objets ts multivarié
+
+```{r}
+plot.ts(US_indicators_mts, main="Ventes mensuelles des vehicules aux USA", xlab="Date",ylab = "Milliers de vehicules")
+```
+
+Visualisation interactive avec le package dygraphs
+
+```{r}
+dygraph(
+  vehicles_sales_ts,
+  main="Ventes mensuelles des vehicules aux USA",
+  xlab="Date",
+  ylab = "Milliers de vehicules"
+)
+```
+
+On peut ajouter un sélecteur de périodes
+
+```{r}
+dygraph(
+  vehicles_sales_ts,
+  main="Ventes mensuelles des vehicules aux USA",
+  xlab="Date",
+  ylab = "Milliers de vehicules"
+)%>%
+  dyRangeSelector()
+```
+
+On peut aussi visualiser un objet ts multivarié avec dygraphs
+
+```{r}
+dygraph(
+  US_indicators_mts,
+  main="Ventes mensuelles des vehicules aux USA",
+  xlab="Date",
+  ylab = "Milliers de vehicules"
+)%>%
+  dyAxis("y", label = "Ventes de voitures") %>%
+  dyAxis("y2",label = "Taux de chômage")%>%
+  dySeries("Vehicle Sales",axis = "y", color = "green")%>%
+  dySeries("Unemployment Rate",axis = "y2",color = "red")%>%
+  dyLegend(width = 400)%>%
+  dyRangeSelector()
+```
+
+On peut utiliser aussi ts.plot pour visualiser ( backend plotly)
+
+```{r}
+ts_plot(
+  vehicles_sales_ts,
+  title = "Ventes mensuelles de vehcules",
+  Xtitle = "Temps",
+  Ytitle = "Milliers de véhicules",
+  slider = TRUE
+)
+```
+
+### DECOMPOSITION D'UNE SERIE TEMPORELLE. La décomposition est un processus qui vise à séparer les différentes composants de la serie notamment la tendance, la saisonnalité et les résidus
+
+### Selon la décomposition addictive, on : Y(t) = tendance(t)+saisonnalité(t)+résidus(t)
+
+On utilise le jeu de données sur les ventes mensuelles de vehicule au USA
+
+```{r}
+data("USVSales")
+ts_info(USVSales)
+```
+
+Décomposition de la série
+
+```{r}
+usv_decompose = decompose(USVSales)
+plot(usv_decompose)
+```
+
+On peut utiliser ts_decompose de la librairie TSstudio qui permet de faire une décomposition interactive de la serie ts
+
+```{r}
+ts_decompose(USVSales)
+```
+
+### Modele ARIMA et analyse des résultats
+
+```{r}
+ts_plot(USgas)
+```
+
+```{r}
+# Partition des données
+
+USgas_partition = ts_split(USgas) # Séparer en données de train et de test
+
+# Récupérer les données de train et de test
+
+train = USgas_partition$train 
+test = USgas_partition$test
+
+```
+
+#### Les avantages de auto-ARIMA
+
+-   Sélection automatique du modèle
+
+-   Gain de temps
+
+-   La robusteste et la flexibilité
+
+    ```{r}
+    library(forecast)
+    ```
+
+    Modele ARIMA
+
+    ```{r}
+    modele_ARIMA = auto.arima(train)
+    modele_ARIMA
+    ```
+
+#### Equation du modele ARIMA trouvé
+
+$Y(t) = 0.6430Y_{t-1}-0.55680Y_{t-12}-0.0912e^{t-1}-0.5406e^{t-2}+e^t$
+
+### Evaluer la performance du modele ARIMA
+
+```{r}
+checkresiduals(modele_ARIMA)
+```
+
+Prédiction sur les données de test
+
+```{r}
+fc = forecast(modele_ARIMA, h=length(test))
+fc
+```
+
+```{r}
+accuracy(fc,test)
+```
+
+## \~MODELE DE MACHINE LEARNING SUR LES SERIES TEMPORELLES
+
+```{r}
+library(TSstudio)
+library(dplyr)
+#library(psych)
+library(lubridate)
+library(rpart)
+#library(rpart.plot)
+```
+
+Analyse exploratoire des données
+
+Chargement des données
+
+```{r}
+data("USVSales")
+ts_info(USVSales)
+```
+
+Visualisation de la série
+
+```{r}
+ts_plot(USVSales)
+```
+
+lag de la série
+
+```{r}
+ts_lags(USVSales)
+```
+
+FEATURE ENGINEERIG
+
+```{r}
+df = ts_to_prophet(USVSales)
+names(df)= c('date','y')
+
+df_eng = df %>%
+  mutate(
+    lag12 = lag(y,n=12),
+    month = as.integer(format(date,"%m")),
+    day = format(date,"%A"),
+    Isweekend = day %in% c("samedi","dimanche")
+  )%>%
+ filter(!is.na(lag12))
+```
+
+Données d'entrainement et de test
+
+```{r}
+h = 12
+train_df = df_eng[1:(nrow(df_eng)-h),]
+test_df= df_eng[(nrow(df_eng)-h+1):nrow(df_eng),]
+
+```
